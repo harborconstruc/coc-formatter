@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>【非公式】CoCシナリオ投稿フォーマッタ</title>
+  <style>
+    :root {
+      --bg: #12151c;
+      --panel: #1a1f2b;
+      --panel-2: #222938;
+      --text: #e8e6e1;
+      --muted: #9aa3b2;
+      --gold: #d4af6a;
+      --gold-soft: rgba(212, 175, 106, 0.16);
+      --border: #323b4f;
+      --danger: #e06c75;
+      --ok: #7ec699;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.85rem;
+    }
+    .controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--muted);
+    }
+    input[type="number"], input[type="text"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+    }
+    input[type="number"] { width: 72px; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--gold); }
+    button.primary {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .alert-bar {
+      display: none;
+      padding: 10px 20px;
+      background: rgba(224, 108, 117, 0.16);
+      border-bottom: 1px solid var(--danger);
+      color: #ffd6da;
+      font-size: 0.9rem;
+    }
+    .alert-bar.show { display: block; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      padding: 12px 20px;
+      background: var(--bg);
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat .k { font-size: 0.75rem; color: var(--muted); }
+    .stat .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .over { color: var(--danger); }
+    .ok { color: var(--ok); }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 0 20px 24px;
+    }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .meta { font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.8rem; color: var(--muted); }
+    textarea {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: "MS Gothic", "Osaka-Mono", monospace;
+      font-size: 0.92rem;
+      resize: vertical;
+    }
+    .summary-ta { min-height: 120px; }
+    .body-ta { min-height: 360px; }
+    .preview-wrap {
+      position: relative;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      min-height: 540px;
+      font-family: "MS Gothic", "Osaka-Mono", monospace;
+      font-size: 0.92rem;
+      white-space: pre;
+    }
+    .ruler {
+      position: sticky;
+      top: 0;
+      background: var(--panel);
+      color: var(--gold);
+      border-bottom: 1px dashed var(--border);
+      padding: 2px 0 6px;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>【非公式】新クトゥルフ神話TRPG シナリオコンテスト投稿用TXTフォーマッタ</h1>
+    <div class="controls">
+      <label>1行文字数 <input id="lineWidth" type="number" value="26" min="10" max="80" /></label>
+      <label>本文上限(行) <input id="maxLines" type="number" value="800" min="50" max="5000" /></label>
+      <label>概要上限(字) <input id="maxSummary" type="number" value="400" min="50" max="2000" /></label>
+      <label><input id="kinsoku" type="checkbox" checked /> 行頭禁則</label>
+      <label><input id="beep" type="checkbox" checked /> 超過音</label>
+    </div>
+  </header>
+
+  <div id="alertBar" class="alert-bar"></div>
+
+  <section class="stats">
+    <div class="stat"><div class="k">1ページ目（タイトル・名前）</div><div id="sPage1" class="v">0 字</div></div>
+    <div class="stat"><div class="k">2ページ目（概要 / 400字以内）</div><div id="sSummary" class="v ok">0 / 400 字</div></div>
+    <div class="stat"><div class="k">本文行数（最大800行）</div><div id="sLines" class="v ok">0 / 800 行</div></div>
+    <div class="stat"><div class="k">本文文字数（半角も1字）</div><div id="sBodyChars" class="v">0 字</div></div>
+  </section>
+
+  <main class="grid">
+    <section class="card">
+      <h2>原稿入力（1〜2ページ目分離・3ページ目以降本文）</h2>
+
+      <div class="field">
+        <label for="titleInput">1ページ目：タイトル</label>
+        <input id="titleInput" type="text" placeholder="例：〇〇の館" />
+      </div>
+
+      <div class="field">
+        <label for="authorInput">1ページ目：お名前（ペンネームもしくは本名）</label>
+        <input id="authorInput" type="text" placeholder="例：クトゥルフ太郎" />
+      </div>
+
+      <div class="field">
+        <label for="summaryInput">2ページ目：概要（400字以内・改行除くカウント）</label>
+        <textarea id="summaryInput" class="summary-ta" placeholder="導入から結末までの流れを400字以内で入力"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="bodyInput">本文（◎大見出し・●中見出し・○小見出しを自動整形）</label>
+        <textarea id="bodyInput" class="body-ta" placeholder="◎はじめに&#10;ここに本文を貼り付け..."></textarea>
+      </div>
+
+      <div class="toolbar">
+        <button id="btnPaste" class="primary">クリップボードから貼付</button>
+        <button id="btnClear">クリア</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>整形プレビュー</span>
+        <span class="meta" id="rulerMeta">26字ライン表示</span>
+      </h2>
+      <div class="toolbar">
+        <button id="btnCopyAll" class="primary">全ページコピー</button>
+        <button id="btnCopyBody">本文のみコピー</button>
+        <button id="btnDownload">TXTダウンロード</button>
+      </div>
+      <div class="preview-wrap">
+        <div id="ruler" class="ruler"></div>
+        <div id="preview"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="padding:0 20px 24px;font-size:0.75rem;color:var(--muted)">
+    <p>制作：築港（@Harborconstruc）。個人が作った無料の非公式ツールです。入力内容は外部に送信も保存もされません（再読み込みすると消えます）。提出前に必ず公式の募集要項を確認してください。</p>
+    <p>本作は、「株式会社アークライト」及び「株式会社KADOKAWA」が権利を有する『クトゥルフ神話TRPG』シリーズの二次創作物です。<br>Call of Cthulhu is copyright ©1981, 2015, 2019 by Chaosium Inc. ;all rights reserved. Arranged by Arclight Inc.<br>Call of Cthulhu is a registered trademark of Chaosium Inc.<br>PUBLISHED BY KADOKAWA CORPORATION　「クトゥルフ神話TRPG」「新クトゥルフ神話TRPG」</p>
+  </footer>
+
+  <script>
+    const KINSOKU_HEAD = new Set([..."、。，．,.）)」』】》〉〕］]｝}・：；！？!?‼⁇⁈⁉"]);
+    const KINSOKU_TAIL = new Set([..."（(「『【《〈〔［[｛{“‘"]);
+    let lastAlertKey = "";
+
+    const els = {
+      lineWidth: document.getElementById("lineWidth"),
+      maxLines: document.getElementById("maxLines"),
+      maxSummary: document.getElementById("maxSummary"),
+      kinsoku: document.getElementById("kinsoku"),
+      beep: document.getElementById("beep"),
+      title: document.getElementById("titleInput"),
+      author: document.getElementById("authorInput"),
+      summary: document.getElementById("summaryInput"),
+      body: document.getElementById("bodyInput"),
+      preview: document.getElementById("preview"),
+      ruler: document.getElementById("ruler"),
+      rulerMeta: document.getElementById("rulerMeta"),
+      alertBar: document.getElementById("alertBar"),
+      sPage1: document.getElementById("sPage1"),
+      sSummary: document.getElementById("sSummary"),
+      sLines: document.getElementById("sLines"),
+      sBodyChars: document.getElementById("sBodyChars"),
+    };
+
+    // 半角・全角・記号・絵文字をすべて1文字（コードポイント）として扱う
+    // 分離した濁点（Macからの貼付など）は1文字に合成してから数える
+    const toChars = (str) => Array.from(str.replace(/\r\n?/g, "\n").replace(/.[\u3099\u309A]/g, (m) => m.normalize("NFC")));
+    const countChars = (str) => toChars(str).filter((c) => c !== "\n").length;
+
+    function wrapLine(line, width, useKinsoku) {
+      const chars = toChars(line);
+      const out = [];
+      let start = 0;
+      while (start < chars.length) {
+        let end = Math.min(start + width, chars.length);
+        if (useKinsoku && end < chars.length) {
+          let e = end;
+          while (e > start + 1 && (KINSOKU_HEAD.has(chars[e]) || KINSOKU_TAIL.has(chars[e - 1]))) e--;
+          // 禁則文字が延々と続く行は、そのまま折る
+          if (!KINSOKU_HEAD.has(chars[e]) && !KINSOKU_TAIL.has(chars[e - 1])) end = e;
+        }
+        out.push(chars.slice(start, end).join(""));
+        start = end;
+      }
+      return out;
+    }
+
+    function formatBody(raw, width, useKinsoku) {
+      const lines = raw.replace(/\r\n?/g, "\n").split("\n");
+      const result = [];
+      const blank = () => { if (result.length && result[result.length - 1] !== "") result.push(""); };
+      for (const [i, line] of lines.entries()) {
+        if (line.trim() === "") { result.push(""); continue; }
+        // 見出し判定は折り返す前の行で行う
+        const isMajor = line.startsWith("◎");
+        const isSub = line.startsWith("●") || line.startsWith("○");
+        if (isMajor || isSub) blank();
+        result.push(...wrapLine(line, width, useKinsoku));
+        if (isMajor && (lines[i + 1] || "").trim() !== "") blank();
+      }
+      while (result[result.length - 1] === "") result.pop();
+      return result.join("\n").replace(/^\n+/, "");
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = 660;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 180);
+      } catch (_) {}
+    }
+
+    function buildOutput() {
+      const width = Math.max(10, Number(els.lineWidth.value) || 26);
+      const maxLines = Math.max(1, Number(els.maxLines.value) || 800);
+      const maxSummary = Math.max(1, Number(els.maxSummary.value) || 400);
+      const useKinsoku = els.kinsoku.checked;
+
+      const title = els.title.value.trim();
+      const author = els.author.value.trim();
+      const summary = els.summary.value.replace(/\r\n?/g, "\n").trim();
+      const formattedBody = formatBody(els.body.value, width, useKinsoku);
+
+      const page1Text = [title, author].filter(Boolean).join("\n");
+      const page1Chars = countChars(page1Text);
+      const summaryChars = countChars(summary);
+      const bodyLines = formattedBody ? formattedBody.split("\n") : [];
+      const bodyLineCount = formattedBody ? bodyLines.length : 0;
+      const bodyChars = countChars(formattedBody);
+
+      const fullText = [
+        page1Text,
+        "",
+        "【概要】",
+        summary,
+        "",
+        "【本文】",
+        formattedBody
+      ].join("\n");
+
+      els.ruler.textContent = "□".repeat(width) + ` (${width}字)`;
+      els.rulerMeta.textContent = `${width}字ライン表示`;
+      els.preview.textContent = fullText;
+
+      els.sPage1.textContent = `${page1Chars} 字`;
+      els.sSummary.textContent = `${summaryChars} / ${maxSummary} 字`;
+      els.sSummary.className = "v " + (summaryChars > maxSummary ? "over" : "ok");
+      els.sLines.textContent = `${bodyLineCount} / ${maxLines} 行`;
+      els.sLines.className = "v " + (bodyLineCount > maxLines ? "over" : "ok");
+      els.sBodyChars.textContent = `${bodyChars} 字`;
+
+      const warnings = [];
+      if (summaryChars > maxSummary) {
+        warnings.push(`2ページ目（概要）が上限を超過しています（${summaryChars}/${maxSummary}字）`);
+      }
+      if (bodyLineCount > maxLines) {
+        warnings.push(`本文行数が上限を超過しています（${bodyLineCount}/${maxLines}行）`);
+      }
+
+      if (warnings.length) {
+        els.alertBar.textContent = "⚠ " + warnings.join(" ／ ");
+        els.alertBar.classList.add("show");
+        // 字数が増えるたびに鳴らないよう、超過した項目だけで判定
+        const key = `${summaryChars > maxSummary}|${bodyLineCount > maxLines}`;
+        if (els.beep.checked && key !== lastAlertKey) {
+          lastAlertKey = key;
+          playBeep();
+        }
+      } else {
+        lastAlertKey = "";
+        els.alertBar.textContent = "";
+        els.alertBar.classList.remove("show");
+      }
+
+      return { fullText, formattedBody };
+    }
+
+    [
+      els.lineWidth, els.maxLines, els.maxSummary, els.kinsoku,
+      els.title, els.author, els.summary, els.body
+    ].forEach((el) => el.addEventListener("input", buildOutput));
+
+    document.getElementById("btnPaste").addEventListener("click", async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        els.body.value = text;
+        buildOutput();
+      } catch (_) {
+        alert("クリップボードの読み取りに失敗しました。本文欄に Ctrl+V で貼り付けてください。");
+      }
+    });
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      if (!confirm("入力内容をすべて消しますか？")) return;
+      els.title.value = "";
+      els.author.value = "";
+      els.summary.value = "";
+      els.body.value = "";
+      buildOutput();
+    });
+
+    async function copyText(text, done) {
+      try {
+        await navigator.clipboard.writeText(text);
+        alert(done);
+      } catch (_) {
+        alert("コピーに失敗しました。TXTダウンロードを使ってください。");
+      }
+    }
+    document.getElementById("btnCopyAll").addEventListener("click", () =>
+      copyText(buildOutput().fullText, "全ページをコピーしました。"));
+    document.getElementById("btnCopyBody").addEventListener("click", () =>
+      copyText(buildOutput().formattedBody, "本文のみコピーしました。"));
+
+    document.getElementById("btnDownload").addEventListener("click", () => {
+      const { fullText } = buildOutput();
+      const blob = new Blob([fullText.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "coc_scenario_formatted.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
+    buildOutput();
+  </script>
+</body>
+</html>
