@@ -237,12 +237,12 @@
         <label class="export-encoding" for="exportEncoding">TXT文字コード
           <select id="exportEncoding" aria-describedby="encodingNotice">
             <option value="utf8" selected>UTF-8（従来形式）</option>
-            <option value="cp932">Shift_JIS（CP932・公式見本互換）</option>
+            <option value="cp932">Shift_JIS（CP932）</option>
           </select>
         </label>
         <button id="btnDownload">TXTダウンロード</button>
       </div>
-      <p id="encodingNotice" class="encoding-notice" role="status" aria-live="polite">UTF-8で保存します。公式見本と同じ文字コードを選ぶ場合はShift_JISを選択してください。</p>
+      <p id="encodingNotice" class="encoding-notice" role="status" aria-live="polite">UTF-8で保存します。公式掲載の参考TXT見本はCP932で正常に読めました。応募要項には文字コードの指定はありません。</p>
       <div class="preview-wrap">
         <div id="ruler" class="ruler"></div>
         <div id="preview"></div>
@@ -876,8 +876,8 @@
     function encodingReady() {
       encodingNotice.className = "encoding-notice";
       encodingNotice.textContent = exportEncoding.value === "cp932"
-        ? "Shift_JIS（CP932）で保存します。公式見本と同じ形式。変換できない文字がある場合は保存せず警告します。"
-        : "UTF-8で保存します。公式見本と同じ文字コードを選ぶ場合はShift_JISを選択してください。";
+        ? "Shift_JIS（CP932）で保存します。公式掲載の参考TXT見本はCP932で正常に読めました。応募要項には文字コードの指定はありません。変換できない文字がある場合は保存せず警告します。"
+        : "UTF-8で保存します。公式掲載の参考TXT見本はCP932で正常に読めました。応募要項には文字コードの指定はありません。";
     }
     exportEncoding.addEventListener("change", encodingReady);
     document.getElementById("btnDownload").addEventListener("click", () => {
