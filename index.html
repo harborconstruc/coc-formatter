@@ -285,20 +285,54 @@
     const toChars = (str) => Array.from(str.replace(/\r\n?/g, "\n").replace(/.[\u3099\u309A]/g, (m) => m.normalize("NFC")));
     const countChars = (str) => toChars(str).filter((c) => c !== "\n").length;
 
+    // 書記素の内部（異体字セレクタ、結合文字、連結絵文字など）には改行を入れない。
+    const graphemeSegmenter = typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter("ja", { granularity: "grapheme" }) : null;
+    function graphemeEnds(chars) {
+      // 普通の文字列は従来どおり。古いブラウザでは少なくとも結合記号・VS・ZWJを保護する。
+      const ends = [0];
+      if (graphemeSegmenter) {
+        let n = 0;
+        for (const { segment } of graphemeSegmenter.segment(chars.join(""))) {
+          n += Array.from(segment).length;
+          ends.push(n);
+        }
+      } else {
+        const extend = /[\p{M}\u{1F3FB}-\u{1F3FF}]/u;
+        const regional = /[\u{1F1E6}-\u{1F1FF}]/u;
+        let ri = 0;
+        for (let i = 1; i < chars.length; i++) {
+          const prev = chars[i - 1], next = chars[i];
+          ri = regional.test(prev) ? ri + 1 : 0;
+          if (extend.test(next) || next === "\u200D" || prev === "\u200D" ||
+              (regional.test(next) && ri % 2 === 1)) continue;
+          ends.push(i);
+        }
+        if (chars.length) ends.push(chars.length);
+      }
+      return ends;
+    }
+
     function wrapLine(line, width, useKinsoku) {
       const chars = toChars(line);
+      const ends = graphemeEnds(chars);
       const out = [];
       let start = 0;
+      let at = 0;
       while (start < chars.length) {
-        let end = Math.min(start + width, chars.length);
-        if (useKinsoku && end < chars.length) {
-          let e = end;
-          while (e > start + 1 && (KINSOKU_HEAD.has(chars[e]) || KINSOKU_TAIL.has(chars[e - 1]))) e--;
-          // 禁則文字が延々と続く行は、そのまま折る
-          if (!KINSOKU_HEAD.has(chars[e]) && !KINSOKU_TAIL.has(chars[e - 1])) end = e;
+        // 予算は従来のコードポイント数。書記素全体が幅を超す場合だけ分割せず残す。
+        let next = at + 1;
+        while (next + 1 < ends.length && ends[next + 1] <= start + width) next++;
+        if (useKinsoku && ends[next] < chars.length) {
+          let e = next;
+          while (e > at + 1 &&
+            (KINSOKU_HEAD.has(chars[ends[e]]) || KINSOKU_TAIL.has(chars[ends[e - 1]]))) e--;
+          if (!KINSOKU_HEAD.has(chars[ends[e]]) && !KINSOKU_TAIL.has(chars[ends[e - 1]])) next = e;
         }
+        const end = ends[next];
         out.push(chars.slice(start, end).join(""));
         start = end;
+        at = next;
       }
       return out;
     }
@@ -336,7 +370,7 @@
     }
 
     function buildOutput() {
-      const width = Math.max(10, Number(els.lineWidth.value) || 26);
+      const width = Math.max(10, Math.floor(Number(els.lineWidth.value) || 26));
       const maxLines = Math.max(1, Number(els.maxLines.value) || 800);
       const maxSummary = Math.max(1, Number(els.maxSummary.value) || 400);
       const useKinsoku = els.kinsoku.checked;
@@ -382,11 +416,16 @@
         warnings.push(`本文行数が上限を超過しています（${bodyLineCount}/${maxLines}行）`);
       }
 
+      const longGlyphLine = bodyLines.findIndex(line => countChars(line) > width);
+      if (longGlyphLine !== -1) {
+        warnings.push(`本文${longGlyphLine + 1}行目は分割できない結合文字のため行幅を超えています。原稿を確認してください`);
+      }
+
       if (warnings.length) {
         els.alertBar.textContent = "⚠ " + warnings.join(" ／ ");
         els.alertBar.classList.add("show");
         // 字数が増えるたびに鳴らないよう、超過した項目だけで判定
-        const key = `${summaryChars > maxSummary}|${bodyLineCount > maxLines}`;
+        const key = `${summaryChars > maxSummary}|${bodyLineCount > maxLines}|${longGlyphLine !== -1}`;
         if (els.beep.checked && key !== lastAlertKey) {
           lastAlertKey = key;
           playBeep();
